@@ -5,7 +5,7 @@ import { RARITIES, RARITY_LABEL } from "@/lib/rarity";
 import { currentTokenHash } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Garage · Spotted" };
+export const metadata = { title: "Collection · Spotted" };
 
 export default async function Garage() {
   const tokenHash = await currentTokenHash();
@@ -14,9 +14,10 @@ export default async function Garage() {
   if (spots.length === 0) {
     return (
       <section className="empty">
-        <h1 className="page-title">Your garage</h1>
-        <p className="lede">Nothing parked here yet. Every car you spot shows up here.</p>
-        <Link href="/" className="btn primary">Spot your first car</Link>
+        <p className="eyebrow">The collection</p>
+        <h1 className="page-title">An empty <em>garage.</em></h1>
+        <p className="lede">Every car you spot is filed here, numbered in the order you found it.</p>
+        <Link href="/" className="btn">Spot your first car</Link>
       </section>
     );
   }
@@ -25,14 +26,15 @@ export default async function Garage() {
 
   return (
     <section>
-      <h1 className="page-title">Your garage</h1>
-      <div className="tally">
+      <p className="eyebrow">The collection</p>
+      <h1 className="page-title">{spots.length} {spots.length === 1 ? "car" : "cars"}, <em>catalogued.</em></h1>
+      <dl className="tally">
         {counts.map(({ r, n }) => (
-          <span key={r} className={`tally-item rarity-${r}`}>{n} {RARITY_LABEL[r]}</span>
+          <div key={r} className={`tier-${r}`}><dt>{RARITY_LABEL[r]}</dt><dd>{n}</dd></div>
         ))}
-      </div>
+      </dl>
       <div className="grid">
-        {spots.map((s) => <SpotCard key={s.id} spot={s} compact />)}
+        {spots.map((s, i) => <SpotCard key={s.id} spot={s} number={spots.length - i} compact />)}
       </div>
     </section>
   );

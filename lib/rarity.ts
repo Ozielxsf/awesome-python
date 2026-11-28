@@ -9,12 +9,13 @@ export const RARITY_POINTS: Record<Rarity, number> = {
   legendary: 500,
 };
 
+/** Display names. Stored values stay the same; labels speak car culture. */
 export const RARITY_LABEL: Record<Rarity, string> = {
-  common: "Common",
-  uncommon: "Uncommon",
+  common: "Street",
+  uncommon: "Enthusiast",
   rare: "Rare",
-  epic: "Epic",
-  legendary: "Legendary",
+  epic: "Exotic",
+  legendary: "Grail",
 };
 
 export type Spot = {
