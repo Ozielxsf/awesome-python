@@ -1,21 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, JetBrains_Mono, Manrope } from "next/font/google";
+import { Chakra_Petch, DotGothic16 } from "next/font/google";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import "./globals.css";
 
-const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif" });
-const sans = Manrope({ subsets: ["latin"], variable: "--font-sans" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
+const legend = Chakra_Petch({ subsets: ["latin"], weight: ["400", "500", "600", "700"], style: ["normal", "italic"], variable: "--font-legend" });
+const dot = DotGothic16({ subsets: ["latin"], weight: "400", variable: "--font-dot" });
 
 export const metadata: Metadata = {
   title: "Spotted",
-  description: "The street is the showroom. Spot rare cars in the wild and build your collection.",
+  description: "Spot rare cars in the wild, show off your build, and climb the standings.",
   appleWebApp: { capable: true, title: "Spotted", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0a",
+  themeColor: "#030404",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -23,13 +22,14 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable}`}>
+    <html lang="en" className={`${legend.variable} ${dot.variable}`}>
       <body>
         <header className="top">
           <Link href="/" className="logo" aria-label="Spotted home">
+            <span className="logo-mark" aria-hidden="true" />
             SPOTTED
           </Link>
-          <span className="top-meta">Est. 2026 · After Dark</span>
+          <span className="logo-jp" lang="ja">発見</span>
         </header>
         <main className="main">{children}</main>
         <Nav />

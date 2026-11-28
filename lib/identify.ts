@@ -68,8 +68,15 @@ const supportsFallbacks = /^claude-(opus-5-5|fable-5|sonnet-5-5)/.test(MODEL);
 
 export class IdentifyError extends Error {}
 
-export async function identifyCar(imageBase64: string): Promise<Identification> {
-  if (MOCK_AI) return mockIdentify();
+type ContentBlock = Anthropic.ContentBlockParam;
+
+const jpegBlock = (base64: string): ContentBlock => ({
+  type: "image",
+  source: { type: "base64", media_type: "image/jpeg", data: base64 },
+});
+
+/** One structured-output request to Claude. Returns the JSON text, or throws IdentifyError. */
+async function askClaude(system: string, content: ContentBlock[], schema: object): Promise<string> {
   if (!aiConfigured()) throw new IdentifyError("The AI isn't set up yet (missing API key).");
   client ??= new Anthropic();
 
@@ -78,21 +85,10 @@ export async function identifyCar(imageBase64: string): Promise<Identification> 
     max_tokens: 4000,
     output_config: {
       effort: "low" as const,
-      format: { type: "json_schema" as const, schema: SCHEMA },
+      format: { type: "json_schema" as const, schema: schema as Record<string, unknown> },
     },
-    system: SYSTEM,
-    messages: [
-      {
-        role: "user" as const,
-        content: [
-          {
-            type: "image" as const,
-            source: { type: "base64" as const, media_type: "image/jpeg" as const, data: imageBase64 },
-          },
-          { type: "text" as const, text: "Identify the car in this photo." },
-        ],
-      },
-    ],
+    system,
+    messages: [{ role: "user" as const, content }],
   };
 
   let stopReason: string | null;
@@ -116,7 +112,7 @@ export async function identifyCar(imageBase64: string): Promise<Identification> 
       throw new IdentifyError("The AI isn't set up yet (missing or invalid API key).");
     }
     if (err instanceof Anthropic.RateLimitError) {
-      throw new IdentifyError("Too many spots right now. Try again in a minute.");
+      throw new IdentifyError("Too busy right now. Try again in a minute.");
     }
     if (err instanceof Anthropic.APIError) {
       console.error("Claude API error", err.status, err.message);
@@ -126,9 +122,52 @@ export async function identifyCar(imageBase64: string): Promise<Identification> 
   }
 
   if (stopReason === "refusal" || !text) {
-    throw new IdentifyError("Couldn't identify this one. Try a different photo.");
+    throw new IdentifyError("Couldn't process this one. Try a different photo.");
   }
+  return text;
+}
+
+export async function identifyCar(imageBase64: string): Promise<Identification> {
+  if (MOCK_AI) {
+    await new Promise((r) => setTimeout(r, 2500)); // dev only: lets you see the scanning state
+    return mockIdentify();
+  }
+  const text = await askClaude(
+    SYSTEM,
+    [jpegBlock(imageBase64), { type: "text", text: "Identify the car in this photo." }],
+    SCHEMA,
+  );
   return parse(text);
+}
+
+const REVIEW_SYSTEM = `You review photos people upload to Spotted's public "Builds" section, where owners show off their own cars and the work they've done to them.
+
+Approve photos of a vehicle or anything that belongs in a build thread: exterior and interior shots, engine bays, parts, wheels, tools, garages, dyno sheets, track days, a person posing with their car. Reject a photo set if any photo contains nudity or sexual content, graphic violence or gore, hate symbols, weapons as the focus, drugs, or private documents (IDs, credit cards, paperwork with personal details), or if a photo has nothing to do with cars.
+
+Reply with approved true or false. When false, give a short, friendly reason the owner will see, naming which photo (1st, 2nd, ...) is the problem.`;
+
+const REVIEW_SCHEMA = {
+  type: "object",
+  properties: { approved: { type: "boolean" }, reason: { type: "string" } },
+  required: ["approved", "reason"],
+  additionalProperties: false,
+};
+
+/** Screens new build photos before they go on a public page. */
+export async function reviewBuildPhotos(imagesBase64: string[]): Promise<{ approved: boolean; reason: string }> {
+  if (MOCK_AI) return { approved: true, reason: "" };
+  const content: ContentBlock[] = imagesBase64.flatMap((img, i) => [
+    { type: "text" as const, text: `Photo ${i + 1}:` },
+    jpegBlock(img),
+  ]);
+  content.push({ type: "text", text: "Review these photos for a public car build page." });
+  const text = await askClaude(REVIEW_SYSTEM, content, REVIEW_SCHEMA);
+  try {
+    const raw = JSON.parse(text) as { approved?: unknown; reason?: unknown };
+    return { approved: raw.approved === true, reason: String(raw.reason ?? "") };
+  } catch {
+    throw new IdentifyError("Couldn't review your photos. Try again.");
+  }
 }
 
 function parse(text: string): Identification {

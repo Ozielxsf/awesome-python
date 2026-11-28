@@ -38,6 +38,7 @@ export type Me = {
   points: number;
   spot_count: number;
   attempts_today: number;
+  build_count: number;
 };
 
 export type LeaderRow = { nickname: string; points: number; spot_count: number };

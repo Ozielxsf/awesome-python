@@ -1,7 +1,11 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Fuel from "./Fuel";
+import { TIER_RPM } from "./Lamp";
+import Seg, { odo } from "./Seg";
 import SpotCard from "./SpotCard";
+import Tach from "./Tach";
 import type { Me, Spot } from "@/lib/rarity";
 
 type State =
@@ -46,11 +50,13 @@ export default function SpotClient({ me, dailyLimit }: { me: Me | null; dailyLim
   if (!me) {
     return (
       <section className="join">
-        <p className="eyebrow">Members only · Open to all</p>
-        <h1 className="hero">The street is <em>the showroom.</em></h1>
-        <p className="lede">Photograph the cars that stop you cold. Spotted identifies the make and model, grades its rarity, and files it in your private collection.</p>
+        <div className="mfd">
+          <p className="dot blink">● SYSTEM READY</p>
+          <h1 className="hero">Turn the key.</h1>
+          <p className="lede">Spot rare cars in the wild. The AI reads the make and model, grades how rare it is, and logs it to your garage. Post your own build. Climb the ranks.</p>
+        </div>
         <form
-          className="join-form"
+          className="ignition"
           onSubmit={async (e) => {
             e.preventDefault();
             setJoining(true);
@@ -66,18 +72,13 @@ export default function SpotClient({ me, dailyLimit }: { me: Me | null; dailyLim
             router.refresh();
           }}
         >
-          <label htmlFor="nick">Your handle</label>
-          <input id="nick" value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={20} placeholder="e.g. NightShift" autoComplete="nickname" required />
+          <label htmlFor="nick" className="legend">Driver</label>
+          <div className="lcd-input">
+            <input id="nick" value={nickname} onChange={(e) => setNickname(e.target.value.toUpperCase())} maxLength={20} placeholder="HANDLE" autoComplete="nickname" autoCapitalize="characters" spellCheck={false} required />
+          </div>
           {joinError && <p className="error" role="alert">{joinError}</p>}
-          <button className="btn" disabled={joining}>{joining ? "Entering…" : "Enter"}</button>
+          <button className="btn" disabled={joining}>{joining ? "Cranking…" : "Ignition"}</button>
         </form>
-        <ol className="tier-legend" aria-label="Rarity tiers">
-          <li className="tier-common">Street</li>
-          <li className="tier-uncommon">Enthusiast</li>
-          <li className="tier-rare">Rare</li>
-          <li className="tier-epic">Exotic</li>
-          <li className="tier-legendary">Grail</li>
-        </ol>
       </section>
     );
   }
@@ -108,35 +109,43 @@ export default function SpotClient({ me, dailyLimit }: { me: Me | null; dailyLim
   }
 
   const shoot = () => fileRef.current?.click();
+  const tachMode = state.kind === "working" ? "rev" : state.kind === "result" ? "hold" : "idle";
+  const tachTarget = state.kind === "result" ? TIER_RPM[state.spot.rarity] : 1;
 
   return (
     <section className="spot">
-      <dl className="ledger">
-        <div><dt>Handle</dt><dd>{me.nickname}</dd></div>
-        <div><dt>Points</dt><dd>{me.points.toLocaleString()}</dd></div>
-        <div><dt>Collected</dt><dd>{me.spot_count}</dd></div>
-        <div><dt>Remaining</dt><dd>{left}/{dailyLimit}</dd></div>
-      </dl>
+      <div className="cluster">
+        <Tach mode={tachMode} target={tachTarget}>
+          <span className="legend">ODO · PTS</span>
+          <Seg value={odo(me.points, 6)} height={34} className="vfd" label={`${me.points} points`} />
+          <span className="dot driver">{me.nickname}</span>
+        </Tach>
+        <div className="cluster-row">
+          <div className="readout">
+            <span className="legend">Trip · Cars</span>
+            <Seg value={odo(me.spot_count, 3)} height={22} className="vfd" label={`${me.spot_count} cars`} />
+          </div>
+          <div className="readout">
+            <span className="legend">Fuel · Spots today</span>
+            <Fuel left={left} total={dailyLimit} />
+          </div>
+        </div>
+      </div>
 
       <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} />
 
-      {state.kind === "idle" && (
-        <button className="viewfinder" onClick={shoot} disabled={left === 0} aria-label="Open camera to spot a car">
-          <span className="corner tl" /><span className="corner tr" /><span className="corner bl" /><span className="corner br" />
-          <span className="reticle" aria-hidden="true" />
-          <span className="vf-copy">
-            <span className="vf-title">{left === 0 ? "Garage closed" : <>Point. Shoot. <em>Collect.</em></>}</span>
-            <span className="vf-sub">{left === 0 ? "Your allotment resets within 24 hours" : "Tap to open camera"}</span>
-          </span>
-        </button>
-      )}
-
-      {state.kind === "working" && (
-        <div className="working">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={state.preview} alt="Your photo" />
-          <div className="scan" aria-hidden="true" />
-          <p className="working-label" role="status">Identifying<span className="dots" /></p>
+      {(state.kind === "idle" || state.kind === "working") && (
+        <div className="start-wrap">
+          <button className={state.kind === "working" ? "start running" : "start"} onClick={shoot} disabled={left === 0 || state.kind === "working"} aria-label="Open camera to spot a car">
+            <span className="start-ring" aria-hidden="true" />
+            <span className="start-face">
+              <span className="start-word">{state.kind === "working" ? "SCAN" : "SPOT"}</span>
+              <span className="start-sub">{state.kind === "working" ? "in progress" : "push start"}</span>
+            </span>
+          </button>
+          <p className="dot status" role="status">
+            {state.kind === "working" ? <span className="blink">IDENTIFYING VEHICLE…</span> : left === 0 ? "OUT OF FUEL · REFILLS WITHIN 24H" : "PUSH TO OPEN CAMERA"}
+          </p>
         </div>
       )}
 
@@ -149,16 +158,20 @@ export default function SpotClient({ me, dailyLimit }: { me: Me | null; dailyLim
 
       {state.kind === "notCar" && (
         <div className="result">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="notcar-img" src={state.preview} alt="Your photo" />
-          <p className="error" role="alert">Nothing to collect. {state.reason}</p>
+          <div className="mfd warn">
+            <p className="dot">⚠ NO VEHICLE DETECTED</p>
+            <p className="mfd-text">{state.reason}</p>
+          </div>
           <button className="btn" onClick={shoot} disabled={left === 0}>Try again</button>
         </div>
       )}
 
       {state.kind === "error" && (
         <div className="result">
-          <p className="error" role="alert">{state.message}</p>
+          <div className="mfd warn">
+            <p className="dot">⚠ CHECK SYSTEM</p>
+            <p className="mfd-text">{state.message}</p>
+          </div>
           <button className="btn ghost" onClick={() => setState({ kind: "idle" })}>Back</button>
         </div>
       )}
